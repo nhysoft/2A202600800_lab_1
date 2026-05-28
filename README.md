@@ -17,7 +17,6 @@ Học cách gọi OpenAI API, hiểu các tham số sinh text quan trọng, so s
 pip install -r ../../requirements.txt
 
 # Thiết lập biến môi trường
-export OPENAI_API_KEY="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"
 ```
 
 ---

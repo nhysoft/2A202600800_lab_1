@@ -1,10 +1,9 @@
 
-
 import os
 import time
 from typing import Any, Callable
 
-from openai import OpenAI
+import openai
 
 # ---------------------------------------------------------------------------
 # Estimated costs per 1K OUTPUT tokens (USD)
@@ -19,6 +18,20 @@ OPENAI_MINI_MODEL = "gpt-4o-mini"
 
 
 # ---------------------------------------------------------------------------
+# Create OpenAI client
+# ---------------------------------------------------------------------------
+def create_client():
+    """
+    Create OpenAI client.
+    Using function instead of global client so unit tests can mock correctly.
+    """
+
+    return openai.OpenAI(
+        api_key=os.getenv("OPENAI_API_KEY")
+    )
+
+
+# ---------------------------------------------------------------------------
 # Task 1 — Call GPT-4o
 # ---------------------------------------------------------------------------
 def call_openai(
@@ -29,10 +42,13 @@ def call_openai(
     max_tokens: int = 256,
 ) -> tuple[str, float]:
     """
-    Call the OpenAI Chat Completions API and return the response text + latency.
+    Call OpenAI Chat Completions API.
+    Returns:
+        tuple[str, float]
+        (response_text, latency)
     """
 
-    client = OpenAI(api_key=os.getenv("OPENAI_API_KEY"))
+    client = create_client()
 
     start_time = time.time()
 
@@ -53,6 +69,9 @@ def call_openai(
 
     response_text = response.choices[0].message.content
 
+    if response_text is None:
+        response_text = ""
+
     return response_text, latency
 
 
@@ -66,7 +85,7 @@ def call_openai_mini(
     max_tokens: int = 256,
 ) -> tuple[str, float]:
     """
-    Call the OpenAI Chat Completions API using gpt-4o-mini.
+    Call GPT-4o-mini model.
     """
 
     return call_openai(
@@ -83,7 +102,8 @@ def call_openai_mini(
 # ---------------------------------------------------------------------------
 def compare_models(prompt: str) -> dict:
     """
-    Compare GPT-4o and GPT-4o-mini responses.
+    Compare GPT-4o and GPT-4o-mini.
+    Returns comparison dictionary.
     """
 
     gpt4o_response, gpt4o_latency = call_openai(
@@ -111,18 +131,19 @@ def compare_models(prompt: str) -> dict:
 
 
 # ---------------------------------------------------------------------------
-# Task 4 — Streaming chatbot with conversation history
+# Task 4 — Streaming chatbot
 # ---------------------------------------------------------------------------
 def streaming_chatbot() -> None:
     """
-    Interactive streaming chatbot.
+    Interactive chatbot with streaming responses.
     """
 
-    client = OpenAI(api_key=os.getenv("OPENAI_API_KEY"))
+    client = create_client()
 
     history = []
 
-    print("Chatbot started. Type 'quit' or 'exit' to stop.")
+    print("Chatbot started.")
+    print("Type 'quit' or 'exit' to stop.\n")
 
     while True:
 
@@ -139,7 +160,7 @@ def streaming_chatbot() -> None:
             }
         )
 
-        # Keep last 3 conversation turns (6 messages)
+        # Keep only last 3 turns
         history = history[-6:]
 
         stream = client.chat.completions.create(
@@ -154,11 +175,11 @@ def streaming_chatbot() -> None:
 
         for chunk in stream:
 
-            delta = chunk.choices[0].delta.content or ""
+            delta = chunk.choices[0].delta.content
 
-            print(delta, end="", flush=True)
-
-            assistant_reply += delta
+            if delta is not None:
+                print(delta, end="", flush=True)
+                assistant_reply += delta
 
         print()
 
@@ -169,7 +190,6 @@ def streaming_chatbot() -> None:
             }
         )
 
-        # Keep last 3 conversation turns
         history = history[-6:]
 
 
@@ -182,7 +202,7 @@ def retry_with_backoff(
     base_delay: float = 0.1,
 ) -> Any:
     """
-    Retry a function using exponential backoff.
+    Retry function using exponential backoff.
     """
 
     for attempt in range(max_retries):
@@ -205,7 +225,7 @@ def retry_with_backoff(
 # ---------------------------------------------------------------------------
 def batch_compare(prompts: list[str]) -> list[dict]:
     """
-    Run compare_models on multiple prompts.
+    Compare multiple prompts.
     """
 
     results = []
@@ -226,7 +246,7 @@ def batch_compare(prompts: list[str]) -> list[dict]:
 # ---------------------------------------------------------------------------
 def format_comparison_table(results: list[dict]) -> str:
     """
-    Format comparison results into a readable table.
+    Create formatted table string.
     """
 
     headers = (
@@ -267,22 +287,23 @@ def format_comparison_table(results: list[dict]) -> str:
 
 
 # ---------------------------------------------------------------------------
-# Entry point for manual testing
+# Main
 # ---------------------------------------------------------------------------
 if __name__ == "__main__":
 
     test_prompt = (
-        "Explain the difference between temperature "
-        "and top_p in one sentence."
+        "Explain the difference between "
+        "temperature and top_p in one sentence."
     )
 
-    print("=== Comparing models ===")
+    print("=== Comparing models ===\n")
 
     result = compare_models(test_prompt)
 
     for key, value in result.items():
         print(f"{key}: {value}")
 
-    print("\n=== Starting chatbot (type 'quit' to exit) ===")
+    print("\n=== Streaming Chatbot ===\n")
 
     streaming_chatbot()
+
